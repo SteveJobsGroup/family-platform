@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="h-full bg-gray-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}家庭心連線{% endblock %}</title>
+    <!-- === 關鍵修改：使用 CDN 引入 Tailwind CSS === -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- AlpineJS 用於處理移動端選單的簡單互動 -->
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+</head>
+<body class="h-full">
+    <div class="min-h-full">
+        <nav class="bg-indigo-600" x-data="{ open: false }">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="flex h-16 items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <a href="{{ url_for('dashboard') }}" class="text-white font-bold text-xl">家庭心連線</a>
+                        </div>
+                        <div class="hidden md:block">
+                            <div class="ml-10 flex items-baseline space-x-4">
+                                {% if current_user.is_authenticated %}
+                                <a href="{{ url_for('dashboard') }}" class="text-white hover:bg-indigo-500 rounded-md px-3 py-2 text-sm font-medium">我的儀表板</a>
+                                <a href="{{ url_for('family') }}" class="text-white hover:bg-indigo-500 rounded-md px-3 py-2 text-sm font-medium">家庭交流</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="hidden md:block">
+                        <div class="ml-4 flex items-center md:ml-6">
+                            {% if current_user.is_authenticated %}
+                            <span class="text-indigo-200 mr-4">你好, {{ current_user.username }}</span>
+                            <a href="{{ url_for('logout') }}" class="rounded-md bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">登出</a>
+                            {% else %}
+                            <a href="{{ url_for('login') }}" class="rounded-md bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">登入</a>
+                            <a href="{{ url_for('register') }}" class="ml-2 rounded-md bg-gray-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-gray-300">註冊</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="-mr-2 flex md:hidden">
+                        <!-- Mobile menu button -->
+                        <button @click="open = !open" type="button" class="inline-flex items-center justify-center rounded-md bg-indigo-600 p-2 text-indigo-200 hover:bg-indigo-500 hover:text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-indigo-600" aria-controls="mobile-menu" aria-expanded="false">
+                            <span class="sr-only">Open main menu</span>
+                            <svg :class="{'hidden': open, 'block': !open }" class="block h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+                            <svg :class="{'block': open, 'hidden': !open }" class="hidden h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile menu, show/hide based on menu state. -->
+            <div x-show="open" class="md:hidden" id="mobile-menu">
+                <div class="space-y-1 px-2 pb-3 pt-2 sm:px-3">
+                    {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('dashboard') }}" class="block rounded-md px-3 py-2 text-base font-medium text-white hover:bg-indigo-500">我的儀表板</a>
+                    <a href="{{ url_for('family') }}" class="block rounded-md px-3 py-2 text-base font-medium text-white hover:bg-indigo-500">家庭交流</a>
+                    <a href="{{ url_for('logout') }}" class="block rounded-md px-3 py-2 text-base font-medium text-white hover:bg-indigo-500">登出</a>
+                    {% else %}
+                    <a href="{{ url_for('login') }}" class="block rounded-md px-3 py-2 text-base font-medium text-white hover:bg-indigo-500">登入</a>
+                    <a href="{{ url_for('register') }}" class="block rounded-md px-3 py-2 text-base font-medium text-white hover:bg-indigo-500">註冊</a>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+
+        <header class="bg-white shadow-sm">
+            <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+                <h1 class="text-xl font-bold tracking-tight text-gray-900">{% block header %}{% endblock %}</h1>
+            </div>
+        </header>
+
+        <main>
+            <div class="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="mb-4 rounded-md p-4 {{ 'bg-red-100 text-red-700' if category == 'danger' else 'bg-green-100 text-green-700' if category == 'success' else 'bg-yellow-100 text-yellow-700' }}" role="alert">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+                
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

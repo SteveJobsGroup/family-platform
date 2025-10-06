@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}家庭交流 - {{ super() }}{% endblock %}
+{% block header %}家庭成員狀態總覽{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    {% if family_members %}
+        <!-- UI 優化：加大卡片間距 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        {% for item in family_members %}
+            <!-- UI 優化：卡片陰影、圓角、互動效果 -->
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden flex flex-col transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
+                <!-- UI 優化：加大頭像和文字 -->
+                <div class="p-6 flex-grow">
+                    <div class="flex items-center mb-5">
+                        <span class="h-14 w-14 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-2xl">
+                            {{ item.member.username[0] }}
+                        </span>
+                        <div class="ml-4">
+                            <h3 class="text-xl font-bold text-gray-900">{{ item.member.username }}</h3>
+                            {% if item.latest_update %}
+                            <p class="text-base text-gray-500">更新於: {{ item.latest_update.timestamp.strftime('%Y-%m-%d %H:%M') }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if item.latest_update and item.latest_update.answers %}
+                    <div class="border-t border-gray-200 pt-5 mt-5">
+                        <!-- UI 優化：加大列表文字和行距 -->
+                        <ul class="space-y-3 text-base text-gray-700">
+                            {% for answer in item.latest_update.answers %}
+                            <li><span class="font-semibold w-32 inline-block text-gray-500">{{ answer.question.text }}</span> {{ answer.value }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <p class="text-gray-500 mt-4 text-center text-base">這位成員今天還沒有更新狀態喔。</p>
+                    {% endif %}
+                </div>
+
+                <!-- 留言區 -->
+                {% if item.latest_update %}
+                <div class="bg-gray-50 p-5 border-t border-gray-200">
+                    <h4 class="text-base font-semibold text-gray-700 mb-3">留言板</h4>
+                    <div class="space-y-3 max-h-48 overflow-y-auto pr-2 mb-4">
+                        {% if item.latest_update.comments %}
+                            {% for comment in item.latest_update.comments|sort(attribute='timestamp') %}
+                            <div class="text-sm">
+                                <p class="text-gray-800"><strong class="text-indigo-600">{{ comment.comment_author.username }}:</strong> {{ comment.content }}</p>
+                                <p class="text-gray-400 text-right text-xs">{{ comment.timestamp.strftime('%H:%M') }}</p>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-sm text-gray-400">還沒有人留言，快來關心一下吧！</p>
+                        {% endif %}
+                    </div>
+                    <!-- UI 優化：加大輸入框和按鈕 -->
+                    <form action="{{ url_for('add_comment', status_update_id=item.latest_update.id) }}" method="POST" class="mt-4 flex gap-2">
+                        <input type="text" name="comment" placeholder="留個言關心一下..." required class="flex-grow block w-full rounded-lg border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm">
+                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">送出</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+        </div>
+    {% else %}
+        <!-- ... (這部分的樣式可以保持不變) ... -->
+    {% endif %}
+</div>
+{% endblock %}
