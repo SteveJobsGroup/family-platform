@@ -1,0 +1,12 @@
+
+> @family-care/backend@0.1.0 dev
+> tsx watch src/index.ts
+
+Loaded existing data store
+npm error Lifecycle script `dev` failed with error:
+npm error code 2
+npm error path /Users/jastin/Documents/Jobs/family-platform/apps/backend
+npm error workspace @family-care/backend@0.1.0
+npm error location /Users/jastin/Documents/Jobs/family-platform/apps/backend
+npm error command failed
+npm error command sh -c tsx watch src/index.ts

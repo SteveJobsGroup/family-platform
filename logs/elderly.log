@@ -1,0 +1,24 @@
+
+> @family-care/elderly-web@0.1.0 dev
+> next dev -p 3002
+
+ ⨯ Failed to start server
+Error: listen EADDRINUSE: address already in use :::3002
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at /Users/jastin/Documents/Jobs/family-platform/node_modules/next/dist/server/lib/start-server.js:279:16
+  ✓ Compiled /messages in 237ms (471 modules)
+ ✓ Compiled /reminders in 132ms (463 modules)
+m/node_modules/next/dist/server/lib/start-server.js:190:11)
+    at /Users/jastin/Documents/Jobs/family-platform/node_modules/next/dist/server/lib/start-server.js:309:52
+    at Span.traceAsyncFn (/Users/jastin/Documents/Jobs/family-platform/node_modules/next/dist/trace/trace.js:147:26)
+    at process.<anonymous> (/Users/jastin/Documents/Jobs/family-platform/node_modules/next/dist/server/lib/start-server.js:309:35)
+    at process.emit (node:events:507:28) {
+  code: 'EADDRINUSE',
+  errno: -48,
+  syscall: 'listen',
+  address: '::',
+  port: 3002
+}
+[?25h
