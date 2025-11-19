@@ -1,333 +1,208 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
+import { LogOut, Sun, Moon, Users, Heart, Calendar, MessageSquare, Bell, UserPlus, Edit, Trash2 } from 'lucide-react'
 
-export default function FamilyDashboard() {
-  const router = useRouter()
-  const { user, profile, isLoading, logout } = useAuth()
-  const [allRecords, setAllRecords] = useState<any[]>([])
-  const [insights, setInsights] = useState<any[]>([])
-  const [notifications, setNotifications] = useState<any[]>([])
-  const [isLoadingData, setIsLoadingData] = useState(true)
+// --- 介面和輔助函數 ---
+interface FamilyMemberData {
+  id: string;
+  fullName: string;
+  role: string;
+  avatar: string;
+  isCurrentUser?: boolean;
+}
 
-  useEffect(() => {
-    if (!isLoading && !user) {
-      router.push('/login')
+function getAvatarForMember(role: string): string {
+  switch (role) {
+    case 'elderly': return '👵';
+    case 'family': return '👨‍👩‍👧‍👦';
+    case 'caregiver': return '👩‍⚕️';
+    default: return '👤';
+  }
+}
+
+// --- CottageInteriorScene 組件 (恢復您的設計) ---
+const CottageInteriorScene = ({ familyMembers, currentUser, onEdit, onDelete }: {
+    familyMembers: FamilyMemberData[],
+    currentUser: any,
+    onEdit: (member: FamilyMemberData) => void,
+    onDelete: (memberId: string) => void
+}) => {
+  const isDay = new Date().getHours() >= 6 && new Date().getHours() < 18;
+
+  const getAvatarPositions = (members: FamilyMemberData[]) => {
+    const elderly = members.filter(m => m.role === 'elderly');
+    const others = members.filter(m => m.role !== 'elderly');
+    const positions: { [key: string]: { top: string; left: string } } = {};
+
+    if (elderly.length > 0) {
+      positions[elderly[0].id] = { top: '65%', left: '25%' };
     }
-  }, [user, isLoading, router])
-
-  useEffect(() => {
-    if (user) {
-      fetchData()
-    }
-  }, [user])
-
-  const fetchData = async () => {
-    try {
-      const token = localStorage.getItem('auth_token')
-
-      // For demo, fetch all users' records
-      const usersResponse = await fetch('http://localhost:3001/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-
-      if (usersResponse.ok) {
-        const userData = await usersResponse.json()
-
-        // Get all records (in production, filter by family)
-        const recordsResponse = await fetch(
-          `http://localhost:3001/api/records/user/${userData.user.id}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        )
-
-        if (recordsResponse.ok) {
-          const records = await recordsResponse.json()
-          setAllRecords(records)
-        }
-
-        // Get insights
-        const insightsResponse = await fetch('http://localhost:3001/api/insights', {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-
-        if (insightsResponse.ok) {
-          const insightsData = await insightsResponse.json()
-          setInsights(insightsData)
-        }
-
-        // Get notifications
-        const notificationsResponse = await fetch(`http://localhost:3001/api/notifications/user/${userData.user.id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-
-        if (notificationsResponse.ok) {
-          const notificationsData = await notificationsResponse.json()
-          setNotifications(notificationsData)
-        }
+    const otherPositions = [
+      { top: '65%', left: '75%' }, { top: '55%', left: '50%' },
+      { top: '35%', left: '70%' }, { top: '35%', left: '30%' },
+    ];
+    others.forEach((member, index) => {
+      if (index < otherPositions.length) {
+        positions[member.id] = otherPositions[index];
       }
-    } catch (error) {
-      console.error('Failed to fetch data:', error)
-    } finally {
-      setIsLoadingData(false)
-    }
-  }
+    });
+    return positions;
+  };
 
-  if (isLoading || isLoadingData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl text-gray-600">載入中...</div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return null
-  }
-
-  const todayRecords = allRecords.filter(
-    (r) => r.recordDate === new Date().toISOString().split('T')[0]
-  )
-
-  const recentRecords = allRecords
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5)
-
-  const criticalAlerts = insights.filter((i) => i.severity === 'critical' && !i.isResolved)
-  const warningAlerts = insights.filter((i) => i.severity === 'warning' && !i.isResolved)
-
-  const averageMood =
-    allRecords.length > 0
-      ? allRecords.reduce((sum, r) => sum + r.moodScore, 0) / allRecords.length
-      : 0
-
-  const unreadNotifications = notifications.filter(n => !n.readAt).length
-
-  const moodEmoji = (score: number) => {
-    if (score >= 4.5) return '😄'
-    if (score >= 3.5) return '😊'
-    if (score >= 2.5) return '😐'
-    if (score >= 1.5) return '😔'
-    return '😢'
-  }
+  const avatarPositions = getAvatarPositions(familyMembers);
 
   return (
-    <div className="min-h-screen">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">家庭關懷平台</h1>
-              <p className="text-sm text-gray-600 mt-1">Family Living Room</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <Link href="/notifications">
-                <button className="relative p-2 text-gray-600 hover:text-gray-900">
-                  <span className="text-2xl">🔔</span>
-                  {unreadNotifications > 0 && (
-                    <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                      {unreadNotifications}
-                    </span>
-                  )}
-                </button>
-              </Link>
-              <Link href="/messages">
-                <button className="relative p-2 text-gray-600 hover:text-gray-900">
-                  <span className="text-2xl">💌</span>
-                </button>
-              </Link>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">👨</span>
-                <span className="text-sm font-medium">{profile?.fullName}</span>
+    <div className="relative w-full max-w-5xl mx-auto aspect-[16/10]">
+      <svg viewBox="0 0 800 500" className="w-full h-full drop-shadow-2xl">
+        <defs>
+          <linearGradient id="tileGradient1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F87171" /><stop offset="100%" stopColor="#DC2626" /></linearGradient>
+          <linearGradient id="tileGradient2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FBBF24" /><stop offset="100%" stopColor="#D97706" /></linearGradient>
+          <linearGradient id="tileGradient3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FB923C" /><stop offset="100%" stopColor="#EA580C" /></linearGradient>
+          <linearGradient id="windowShine" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="white" stopOpacity="0.5" /><stop offset="100%" stopColor="white" stopOpacity="0" /></linearGradient>
+        </defs>
+        <g>
+          <path d="M 50 100 L 750 100 L 700 450 L 100 450 Z" fill="#A5694B" />
+          <path d="M 100 450 L 700 450 L 780 500 L 20 500 Z" fill="#DEB887" stroke="#BF9A6F" strokeWidth="4" />
+          <line x1="20" y1="500" x2="700" y2="450" stroke="#BF9A6F" strokeWidth="3" /><line x1="20" y1="480" x2="720" y2="430" stroke="#BF9A6F" strokeWidth="3" /><line x1="120" y1="500" x2="750" y2="450" stroke="#BF9A6F" strokeWidth="3" />
+          <path d="M 50 100 L 100 450 L 20 500 L 20 150 Z" fill="#8B4513" stroke="#5D2E17" strokeWidth="4" /><circle cx="60" cy="200" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" /><circle cx="60" cy="260" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" /><circle cx="60" cy="320" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" />
+          <path d="M 750 100 L 700 450 L 780 500 L 780 150 Z" fill="#8B4513" stroke="#5D2E17" strokeWidth="4" /><circle cx="740" cy="200" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" /><circle cx="740" cy="260" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" /><circle cx="740" cy="320" r="22" fill="#A0522D" stroke="#5D2E17" strokeWidth="4" />
+          <g><rect x="350" y="150" width="100" height="80" rx="10" fill={isDay ? "#87CEEB" : "#000033"} /><rect x="350" y="150" width="100" height="80" rx="10" fill="url(#windowShine)" /><rect x="350" y="150" width="100" height="80" rx="10" fill="none" stroke="#8B4513" strokeWidth="10" /><line x1="400" y1="150" x2="400" y2="230" stroke="#8B4513" strokeWidth="8" /><line x1="350" y1="190" x2="450" y2="190" stroke="#8B4513" strokeWidth="8" /></g>
+          <g><path d="M 120 440 L 120 380 C 120 365, 135 365, 135 380 L 285 380 C 285 365, 300 365, 300 380 L 300 440 Z" fill="#F4A460" stroke="#8B4513" strokeWidth="5" /><ellipse cx="210" cy="380" rx="35" ry="20" fill="#F0E68C" stroke="#8B4513" strokeWidth="5" /><ellipse cx="150" cy="380" rx="35" ry="20" fill="#F0E68C" stroke="#8B4513" strokeWidth="5" /></g>
+          <g><path d="M 500 440 L 500 380 C 500 365, 515 365, 515 380 L 665 380 C 665 365, 680 365, 680 380 L 680 440 Z" fill="#F4A460" stroke="#8B4513" strokeWidth="5" /><ellipse cx="590" cy="380" rx="35" ry="20" fill="#F0E68C" stroke="#8B4513" strokeWidth="5" /><ellipse cx="530" cy="380" rx="35" ry="20" fill="#F0E68C" stroke="#8B4513" strokeWidth="5" /></g>
+          <g><path d="M 20 150 L 400 20 L 780 150 L 750 100 L 400 0 L 50 100 Z" fill="#A0522D" /><path d="M 50 100 L 750 100 L 740 115 L 60 115 Z" fill="black" fillOpacity="0.2" /><path d="M 20 150 L 50 100 L 750 100 L 780 150 Z" fill="#8B4513" stroke="#5D2E17" strokeWidth="4" /><path d="M 80 100 C 120 120, 180 120, 220 100" fill="url(#tileGradient1)" stroke="#6B211E" strokeWidth="4" /><path d="M 200 100 C 240 120, 300 120, 340 100" fill="url(#tileGradient2)" stroke="#78350F" strokeWidth="4" /><path d="M 320 100 C 360 120, 420 120, 460 100" fill="url(#tileGradient3)" stroke="#9A3412" strokeWidth="4" /><path d="M 440 100 C 480 120, 540 120, 580 100" fill="url(#tileGradient1)" stroke="#6B211E" strokeWidth="4" /><path d="M 560 100 C 600 120, 660 120, 700 100" fill="url(#tileGradient2)" stroke="#78350F" strokeWidth="4" /><path d="M 140 75 C 180 95, 240 95, 280 75" fill="url(#tileGradient3)" stroke="#9A3412" strokeWidth="4" /><path d="M 260 75 C 300 95, 360 95, 400 75" fill="url(#tileGradient1)" stroke="#6B211E" strokeWidth="4" /><path d="M 380 75 C 420 95, 480 95, 520 75" fill="url(#tileGradient2)" stroke="#78350F" strokeWidth="4" /><path d="M 500 75 C 540 95, 600 95, 640 75" fill="url(#tileGradient3)" stroke="#9A3412" strokeWidth="4" /><path d="M 220 50 C 260 70, 320 70, 360 50" fill="url(#tileGradient2)" stroke="#78350F" strokeWidth="4" /><path d="M 340 50 C 380 70, 440 70, 480 50" fill="url(#tileGradient1)" stroke="#6B211E" strokeWidth="4" /><path d="M 460 50 C 500 70, 560 70, 600 50" fill="url(#tileGradient3)" stroke="#9A3412" strokeWidth="4" /><path d="M 320 25 C 360 45, 420 45, 460 25" fill="url(#tileGradient2)" stroke="#78350F" strokeWidth="4" /><path d="M 400 5 L 400 25" stroke="#8B4513" strokeWidth="6" /></g>
+        </g>
+        <g transform="translate(120, 55) rotate(-10)"><path d="M 0 20 C 10 35, 40 35, 50 20 C 40 25, 10 25, 0 20" fill="#A0522D" stroke="#654321" strokeWidth="3" /><path d="M 5 20 C 15 33, 35 33, 45 20" fill="none" stroke="#654321" strokeWidth="2" /><g transform="translate(15, 0)"><path d="M 0 20 C 10 0, 25 0, 35 20 Z" fill="#3B82F6" stroke="#1E40AF" strokeWidth="2" /><circle cx="25" cy="10" r="2" fill="white" /><circle cx="26" cy="10" r="1" fill="black" /><path d="M 30 15 L 38 12 L 30 10 Z" fill="#F59E0B" stroke="#B45309" strokeWidth="1" /></g></g>
+      </svg>
+      {familyMembers.map((member) => {
+        const position = avatarPositions[member.id];
+        if (!position) return null;
+        const canManage = !member.isCurrentUser;
+        return (
+          <div key={member.id} style={{ ...position, transform: 'translate(-50%, -50%)' }} className="group absolute transition-transform duration-300 ease-out hover:-translate-y-2 cursor-pointer z-20">
+            <Link href={`/members`} className="flex flex-col items-center text-center">
+              <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center text-5xl sm:text-6xl mb-2 border-4 border-white shadow-lg transition-all duration-300 group-hover:shadow-xl group-hover:border-yellow-200 ${member.isCurrentUser ? 'bg-purple-200 ring-4 ring-purple-400' : 'bg-blue-200'}`} style={{ fontFamily: 'Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Segoe UI Symbol, sans-serif' }}>
+                {String(member.avatar || '👤')}
               </div>
-              <button
-                onClick={logout}
-                className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900"
-              >
-                登出
-              </button>
-            </div>
+              <div className="bg-black/40 text-white px-3 py-1 rounded-full text-sm sm:text-base font-bold shadow-md">{member.fullName}</div>
+            </Link>
+            {canManage && (
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-30">
+                    <button onClick={(e) => { e.preventDefault(); onEdit(member); }} className="p-2 bg-white/80 hover:bg-white text-gray-800 rounded-full shadow-lg mr-2" title="編輯成員"><Edit size={18} /></button>
+                    <button onClick={(e) => { e.preventDefault(); onDelete(member.id); }} className="p-2 bg-white/80 hover:bg-white text-red-600 rounded-full shadow-lg ml-2" title="刪除成員"><Trash2 size={18} /></button>
+                </div>
+            )}
           </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// --- FamilyCottagePage 組件 (主頁面) ---
+export default function FamilyCottagePage() {
+  const router = useRouter()
+  const { user, profile, isLoading, logout } = useAuth()
+  const [familyMembers, setFamilyMembers] = useState<FamilyMemberData[]>([])
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  const [isDay, setIsDay] = useState(true);
+  const [editingMember, setEditingMember] = useState<FamilyMemberData | null>(null);
+
+  useEffect(() => {
+    setIsDay(new Date().getHours() >= 6 && new Date().getHours() < 18);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading && !user) router.push('/login')
+  }, [user, isLoading, router]);
+
+  const fetchFamilyMembers = useCallback(async () => {
+    if (!user || !profile) return;
+    setLoadingMembers(true);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const familyId = user.familyIds?.[0];
+      if (!familyId) throw new Error("尚未加入家庭");
+
+      const response = await fetch(`http://localhost:3001/api/family/${familyId}/members`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("API 請求失敗");
+      
+      const membersData: FamilyMemberData[] = await response.json();
+      const processedMembers = membersData.map(member => ({...member, isCurrentUser: member.id === user.id, fullName: member.id === user.id ? `${profile.fullName} (您)` : member.fullName }));
+      setFamilyMembers(processedMembers);
+    } catch (e) {
+      console.warn("API 獲取家庭成員失敗:", e);
+      setFamilyMembers([{ id: user.id, fullName: `${profile.fullName} (您)`, role: user.role, avatar: getAvatarForMember(user.role), isCurrentUser: true }]);
+    } finally {
+      setLoadingMembers(false);
+    }
+  }, [user, profile]);
+
+  useEffect(() => {
+    fetchFamilyMembers();
+  }, [fetchFamilyMembers]);
+
+  const handleEditMember = (member: FamilyMemberData) => { setEditingMember(member); };
+  const handleDeleteMember = async (memberId: string) => {
+    if (!confirm(`確定要刪除此家庭成員嗎？`)) return;
+    try {
+        const token = localStorage.getItem('auth_token');
+        const familyId = user?.familyIds?.[0];
+        if (!familyId) throw new Error("找不到家庭 ID");
+        
+        const response = await fetch(`http://localhost:3001/api/family/${familyId}/members/${memberId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error('刪除失敗');
+
+        alert('成員已刪除');
+        fetchFamilyMembers(); // 重新整理列表
+    } catch (error: any) {
+        alert(`錯誤: ${error.message}`);
+    }
+  };
+
+  if (isLoading || loadingMembers || !profile) {
+    return <div className="min-h-screen flex items-center justify-center"><div className="text-xl">載入家庭小屋...</div></div>
+  }
+
+  const greetingText = new Date().getHours() < 12 ? '早安' : new Date().getHours() < 18 ? '午安' : '晚安';
+
+  return (
+    <div className={`min-h-screen w-full overflow-hidden relative flex flex-col items-center justify-center p-4 transition-colors duration-1000 ${isDay ? 'bg-gradient-to-b from-sky-300 to-green-400' : 'bg-gradient-to-b from-indigo-900 to-gray-800'}`}>
+      <header className="absolute top-0 left-0 right-0 p-4 sm:p-6 flex justify-between items-center z-30">
+        <div className={`flex items-center gap-3 p-2 rounded-lg bg-black/20 ${isDay ? 'text-gray-800' : 'text-white'}`}><h1 className="text-xl sm:text-2xl font-bold">家庭小屋</h1></div>
+        <div className="flex items-center gap-4">
+          <span className={`font-medium ${isDay ? 'text-gray-800' : 'text-white'}`}>{profile.fullName}</span>
+          <button onClick={logout} className={`p-2 rounded-lg ${isDay ? 'text-gray-700 hover:bg-white/50' : 'text-gray-200 hover:bg-white/20'}`}><LogOut size={24} /></button>
         </div>
       </header>
-
-      <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center">
-              <div className="flex-1">
-                <p className="text-sm text-gray-600">總記錄數</p>
-                <p className="text-3xl font-bold text-gray-900">{allRecords.length}</p>
-              </div>
-              <span className="text-4xl">📝</span>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center">
-              <div className="flex-1">
-                <p className="text-sm text-gray-600">今日記錄</p>
-                <p className="text-3xl font-bold text-green-600">{todayRecords.length}</p>
-              </div>
-              <span className="text-4xl">✅</span>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center">
-              <div className="flex-1">
-                <p className="text-sm text-gray-600">待處理提醒</p>
-                <p className="text-3xl font-bold text-orange-600">
-                  {criticalAlerts.length + warningAlerts.length}
-                </p>
-              </div>
-              <span className="text-4xl">⚠️</span>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center">
-              <div className="flex-1">
-                <p className="text-sm text-gray-600">平均心情</p>
-                <p className="text-3xl font-bold text-blue-600">
-                  {moodEmoji(averageMood)} {averageMood.toFixed(1)}
-                </p>
-              </div>
-              <span className="text-4xl">💙</span>
-            </div>
-          </div>
+      <main className="w-full flex-grow flex flex-col items-center justify-center">
+        <div className="text-center mb-4 z-10">
+          <h2 className={`text-2xl sm:text-3xl font-bold ${isDay ? 'text-yellow-800' : 'text-yellow-100'}`}>{greetingText}！歡迎回家</h2>
+          <p className={`text-lg ${isDay ? 'text-gray-700' : 'text-gray-300'}`}>點擊家人的頭像查看他們的狀況</p>
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2">
-            {/* Recent Activity */}
-            <div className="bg-white rounded-lg shadow">
-              <div className="p-6 border-b">
-                <h2 className="text-xl font-semibold text-gray-900">最近活動</h2>
-              </div>
-              <div className="p-6">
-                {recentRecords.length === 0 ? (
-                  <div className="text-center py-12">
-                    <p className="text-gray-500">還沒有記錄</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {recentRecords.map((record) => {
-                      const moodLabels = ['', '😢', '😔', '😐', '😊', '😄']
-                      return (
-                        <div key={record.id} className="flex items-start gap-4 pb-4 border-b">
-                          <span className="text-3xl">{moodLabels[record.moodScore]}</span>
-                          <div className="flex-1">
-                            <p className="font-medium text-gray-900">記錄了心情</p>
-                            <p className="text-sm text-gray-600">
-                              心情分數: {record.moodScore}/5
-                              {record.moodNotes && ` - "${record.moodNotes}"`}
-                            </p>
-                            <p className="text-xs text-gray-500 mt-1">
-                              {new Date(record.createdAt).toLocaleString('zh-TW')}
-                            </p>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Alerts */}
-            {(criticalAlerts.length > 0 || warningAlerts.length > 0) && (
-              <div className="bg-orange-50 border-2 border-orange-200 rounded-lg shadow">
-                <div className="p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                    <span className="text-2xl">⚠️</span>
-                    需要關注
-                  </h3>
-                  <div className="space-y-3">
-                    {criticalAlerts.map((alert) => (
-                      <div key={alert.id} className="bg-red-100 p-4 rounded-lg border border-red-300">
-                        <p className="font-medium text-red-900">{alert.title}</p>
-                        <p className="text-sm text-red-700 mt-1">{alert.description}</p>
-                        <p className="text-xs text-red-600 mt-2">
-                          {new Date(alert.createdAt).toLocaleString('zh-TW')}
-                        </p>
-                      </div>
-                    ))}
-                    {warningAlerts.map((alert) => (
-                      <div key={alert.id} className="bg-white p-4 rounded-lg border border-orange-300">
-                        <p className="font-medium text-gray-900">{alert.title}</p>
-                        <p className="text-sm text-gray-700 mt-1">{alert.description}</p>
-                        <p className="text-xs text-gray-500 mt-2">
-                          {new Date(alert.createdAt).toLocaleString('zh-TW')}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Quick Actions */}
-            <div className="bg-white rounded-lg shadow">
-              <div className="p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">快速操作</h3>
-                <div className="space-y-2">
-                  <Link href="/messages">
-                    <button className="w-full px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-left font-medium">
-                      💌 發送訊息
-                    </button>
-                  </Link>
-                  <Link href="/members">
-                    <button className="w-full px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg text-left font-medium">
-                      👥 管理家庭成員
-                    </button>
-                  </Link>
-                  <Link href="/notifications">
-                    <button className="w-full px-4 py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-left font-medium">
-                      🔔 查看所有通知
-                    </button>
-                  </Link>
-                  <Link href="/health">
-                    <button className="w-full px-4 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg text-left font-medium">
-                      ❤️ 健康數據儀表板
-                    </button>
-                  </Link>
-                  <Link href="/reminders">
-                    <button className="w-full px-4 py-3 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg text-left font-medium">
-                      ⏰ 提醒管理
-                    </button>
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Tips */}
-            <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center gap-2">
-                <span className="text-2xl">💡</span>
-                關懷建議
-              </h3>
-              <p className="text-sm text-gray-700 leading-relaxed">
-                {averageMood >= 4
-                  ? '家人心情狀態良好，繼續保持關心！'
-                  : averageMood >= 3
-                  ? '整體情況不錯，可以多關心最近的生活。'
-                  : '建議多花時間陪伴和溝通，了解是否需要幫助。'}
-              </p>
-            </div>
-          </div>
-        </div>
+        <CottageInteriorScene familyMembers={familyMembers} currentUser={user} onEdit={handleEditMember} onDelete={handleDeleteMember} />
       </main>
+      <footer className="absolute bottom-4 left-0 right-0 text-center z-30 flex justify-center">
+        <div className="bg-black/30 text-white px-6 py-3 rounded-full shadow-lg flex gap-6">
+          <Link href="/members" className="flex flex-col items-center hover:text-yellow-300 text-xs"><Users/><span>成員</span></Link>
+          <Link href="/reminders" className="flex flex-col items-center hover:text-yellow-300 text-xs"><Calendar/><span>提醒</span></Link>
+          <Link href="/messages" className="flex flex-col items-center hover:text-yellow-300 text-xs"><MessageSquare/><span>訊息</span></Link>
+          <Link href="/health" className="flex flex-col items-center hover:text-yellow-300 text-xs"><Heart/><span>健康</span></Link>
+          <Link href="/notifications" className="flex flex-col items-center hover:text-yellow-300 text-xs"><Bell/><span>通知</span></Link>
+        </div>
+      </footer>
+      {editingMember && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+              <div className="bg-white p-6 rounded-lg shadow-2xl">
+                  <h3 className="text-xl font-bold mb-4">編輯 {editingMember.fullName}</h3>
+                  <p className="mb-4">此功能尚未實作。</p>
+                  <button onClick={() => setEditingMember(null)} className="app-button app-button-primary !w-auto px-4 py-2">關閉</button>
+              </div>
+          </div>
+      )}
     </div>
   )
 }

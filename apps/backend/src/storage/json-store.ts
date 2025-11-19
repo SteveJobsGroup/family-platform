@@ -1,3 +1,4 @@
+// src/storage/json-store.ts
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -27,16 +28,12 @@ export class JSONStore {
 
   async init(): Promise<void> {
     try {
-      // Create data directory if it doesn't exist
       await fs.mkdir(DATA_DIR, { recursive: true });
-
-      // Try to load existing data
       try {
         const content = await fs.readFile(DATA_FILE, 'utf-8');
         this.data = JSON.parse(content);
         console.log('Loaded existing data store');
       } catch {
-        // File doesn't exist, create with initial data
         await this.save();
         console.log('Created new data store');
       }
@@ -50,7 +47,6 @@ export class JSONStore {
     await fs.writeFile(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
   }
 
-  // Generic CRUD operations
   async create<K extends keyof DataStore>(
     collection: K,
     item: DataStore[K][number]
@@ -92,9 +88,7 @@ export class JSONStore {
   ): Promise<DataStore[K][number] | undefined> {
     const items = this.data[collection] as any[];
     const index = items.findIndex((item: any) => item.id === id);
-
     if (index === -1) return undefined;
-
     items[index] = { ...items[index], ...updates };
     await this.save();
     return items[index];
@@ -106,29 +100,11 @@ export class JSONStore {
   ): Promise<boolean> {
     const items = this.data[collection] as any[];
     const index = items.findIndex((item: any) => item.id === id);
-
     if (index === -1) return false;
-
     items.splice(index, 1);
     await this.save();
     return true;
   }
-
-  // Utility methods
-  async count<K extends keyof DataStore>(collection: K): Promise<number> {
-    return this.data[collection].length;
-  }
-
-  async clear(): Promise<void> {
-    this.data = initialStore;
-    await this.save();
-  }
-
-  // Get raw data (useful for debugging)
-  getData(): DataStore {
-    return this.data;
-  }
 }
 
-// Singleton instance
 export const store = new JSONStore();

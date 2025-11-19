@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+// src/routes/auth.routes.ts
+import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authService } from '../services/auth.service.js';
 
@@ -26,16 +27,11 @@ export async function authRoutes(fastify: FastifyInstance) {
         userId: user.id,
         email: user.email,
         role: user.role,
+        familyIds: user.familyIds,
       });
 
-      // Don't return password hash
       const { passwordHash, ...userWithoutPassword } = user;
-
-      return {
-        user: userWithoutPassword,
-        profile,
-        token,
-      };
+      return { user: userWithoutPassword, profile, token };
     } catch (error: any) {
       reply.status(400).send({ error: error.message });
     }
@@ -51,15 +47,11 @@ export async function authRoutes(fastify: FastifyInstance) {
         userId: user.id,
         email: user.email,
         role: user.role,
+        familyIds: user.familyIds,
       });
 
       const { passwordHash, ...userWithoutPassword } = user;
-
-      return {
-        user: userWithoutPassword,
-        profile,
-        token,
-      };
+      return { user: userWithoutPassword, profile, token };
     } catch (error: any) {
       reply.status(401).send({ error: error.message });
     }
@@ -72,19 +64,12 @@ export async function authRoutes(fastify: FastifyInstance) {
     try {
       const { userId } = request.user as any;
       const user = await authService.getUserById(userId);
-
       if (!user) {
         return reply.status(404).send({ error: 'User not found' });
       }
-
       const profile = await authService.getProfileByUserId(userId);
-
       const { passwordHash, ...userWithoutPassword } = user;
-
-      return {
-        user: userWithoutPassword,
-        profile,
-      };
+      return { user: userWithoutPassword, profile };
     } catch (error: any) {
       reply.status(500).send({ error: error.message });
     }
@@ -97,13 +82,10 @@ export async function authRoutes(fastify: FastifyInstance) {
     try {
       const { userId } = request.user as any;
       const updates = request.body as any;
-
       const profile = await authService.updateProfile(userId, updates);
-
       if (!profile) {
         return reply.status(404).send({ error: 'Profile not found' });
       }
-
       return profile;
     } catch (error: any) {
       reply.status(500).send({ error: error.message });

@@ -1,4 +1,5 @@
-import Fastify from 'fastify';
+// src/index.ts
+import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import { store } from './storage/json-store.js';
@@ -9,6 +10,14 @@ import { insightRoutes } from './routes/insight.routes.js';
 import { messageRoutes } from './routes/message.routes.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { reminderRoutes } from './routes/reminder.routes.js';
+import { familyRoutes } from './routes/family.routes.js';
+
+// --- Fastify 類型擴展 ---
+declare module 'fastify' {
+  export interface FastifyInstance {
+    authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
 
 const fastify = Fastify({
   logger: process.env.NODE_ENV === 'development' ? true : false,
@@ -16,7 +25,7 @@ const fastify = Fastify({
 
 // Register plugins
 await fastify.register(cors, {
-  origin: true, // Allow all origins in development
+  origin: true,
   credentials: true,
 });
 
@@ -28,7 +37,7 @@ await fastify.register(jwt, {
 });
 
 // JWT decorator
-fastify.decorate('authenticate', async function (request, reply) {
+fastify.decorate('authenticate', async function (request: FastifyRequest, reply: FastifyReply) {
   try {
     await request.jwtVerify();
   } catch (err) {
@@ -45,16 +54,6 @@ fastify.get('/', async () => {
     name: 'Family Care Platform API',
     version: '0.1.0',
     status: 'running',
-    endpoints: {
-      health: '/health',
-      auth: '/api/auth/*',
-      records: '/api/records/*',
-      notifications: '/api/notifications/*',
-      insights: '/api/insights/*',
-      messages: '/api/messages/*',
-      healthMetrics: '/api/health/*',
-    },
-    docs: 'See README.md for API documentation',
   };
 });
 
@@ -71,6 +70,7 @@ await fastify.register(insightRoutes, { prefix: '/api/insights' });
 await fastify.register(messageRoutes, { prefix: '/api/messages' });
 await fastify.register(healthRoutes, { prefix: '/api/health' });
 await fastify.register(reminderRoutes, { prefix: '/api/reminders' });
+await fastify.register(familyRoutes, { prefix: '/api/family' });
 
 // Start server
 try {

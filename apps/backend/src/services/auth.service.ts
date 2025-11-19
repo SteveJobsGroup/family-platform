@@ -1,6 +1,7 @@
+// src/services/auth.service.ts
 import bcrypt from 'bcrypt';
 import { nanoid } from 'nanoid';
-import type { User, Profile, UserRole } from '../types/index.js';
+import type { User, Profile, UserRole, Family, FamilyMember } from '../types/index.js';
 import { store } from '../storage/json-store.js';
 
 export interface RegisterInput {
@@ -9,6 +10,7 @@ export interface RegisterInput {
   fullName: string;
   role: UserRole;
   dateOfBirth?: string;
+  familyIdToJoin?: string;
 }
 
 export interface LoginInput {
@@ -18,64 +20,62 @@ export interface LoginInput {
 
 export class AuthService {
   async register(input: RegisterInput): Promise<{ user: User; profile: Profile }> {
-    // Check if user already exists
     const existing = await store.findOne('users', (u) => u.email === input.email);
-    if (existing) {
-      throw new Error('User already exists');
+    if (existing && !input.familyIdToJoin) {
+      throw new Error('該電子郵件已被註冊');
     }
 
-    // Hash password
     const passwordHash = await bcrypt.hash(input.password, 12);
+    let familyId: string;
 
-    // Create user
-    const user: User = {
-      id: nanoid(),
-      email: input.email,
-      passwordHash,
-      role: input.role,
-      familyIds: [],
-      createdAt: new Date().toISOString(),
-    };
+    if (input.email.endsWith('@demo.com')) {
+      const DEMO_FAMILY_ID = 'demo-family-123';
+      let demoFamily = await store.findById('families', DEMO_FAMILY_ID);
+      if (!demoFamily) {
+        await store.create('families', { id: DEMO_FAMILY_ID, name: '示範家庭', createdAt: new Date().toISOString() });
+        await this.initializeDemoFamily(DEMO_FAMILY_ID, input.email);
+      }
+      familyId = DEMO_FAMILY_ID;
+    } else if (input.familyIdToJoin) {
+      familyId = input.familyIdToJoin;
+    } else {
+      const newFamily: Family = { id: nanoid(), name: `${input.fullName}的家庭`, createdAt: new Date().toISOString() };
+      await store.create('families', newFamily);
+      familyId = newFamily.id;
+    }
 
+    const user: User = { id: nanoid(), email: input.email, passwordHash, role: input.role, familyIds: [familyId], createdAt: new Date().toISOString() };
     await store.create('users', user);
 
-    // Create profile
-    const profile: Profile = {
-      id: nanoid(),
-      userId: user.id,
-      fullName: input.fullName,
-      dateOfBirth: input.dateOfBirth,
-      preferences: {
-        fontSize: input.role === 'elderly' ? 'large' : 'medium',
-        theme: 'light',
-        notifications: true,
-      },
-    };
+    const familyMemberLink: FamilyMember = { id: nanoid(), familyId, userId: user.id, relationship: 'member', isPrimaryElderly: input.role === 'elderly', joinedAt: new Date().toISOString() };
+    await store.create('familyMembers', familyMemberLink);
 
+    const profile: Profile = { id: nanoid(), userId: user.id, fullName: input.fullName, dateOfBirth: input.dateOfBirth, preferences: {} };
     await store.create('profiles', profile);
-
     return { user, profile };
   }
 
+  async initializeDemoFamily(familyId: string, currentRegisteringEmail: string) {
+    const demoMembersData = [
+      { email: 'elder@demo.com', fullName: '王奶奶', role: 'elderly' as UserRole, password: 'DemoPassw0rd!' },
+      { email: 'family@demo.com', fullName: '王先生', role: 'family' as UserRole, password: 'DemoPassw0rd!' },
+    ];
+    for (const memberData of demoMembersData) {
+      if (memberData.email !== currentRegisteringEmail) {
+        const existingUser = await store.findOne('users', u => u.email === memberData.email);
+        if (existingUser) continue;
+        await this.register({ ...memberData, familyIdToJoin: familyId });
+      }
+    }
+  }
+
   async login(input: LoginInput): Promise<{ user: User; profile: Profile }> {
-    // Find user
     const user = await store.findOne('users', (u) => u.email === input.email);
-    if (!user) {
-      throw new Error('Invalid credentials');
+    if (!user || !await bcrypt.compare(input.password, user.passwordHash)) {
+      throw new Error('電子郵件或密碼不正確');
     }
-
-    // Verify password
-    const isValid = await bcrypt.compare(input.password, user.passwordHash);
-    if (!isValid) {
-      throw new Error('Invalid credentials');
-    }
-
-    // Get profile
     const profile = await store.findOne('profiles', (p) => p.userId === user.id);
-    if (!profile) {
-      throw new Error('Profile not found');
-    }
-
+    if (!profile) throw new Error('找不到此用戶的個人資料');
     return { user, profile };
   }
 
@@ -90,7 +90,6 @@ export class AuthService {
   async updateProfile(userId: string, updates: Partial<Profile>): Promise<Profile | undefined> {
     const profile = await store.findOne('profiles', (p) => p.userId === userId);
     if (!profile) return undefined;
-
     return store.update('profiles', profile.id, updates);
   }
 }

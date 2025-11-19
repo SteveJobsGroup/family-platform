@@ -1,156 +1,69 @@
 {
   "users": [
     {
-      "id": "Bsbp5WS-Zq9Mh5NlsanoX",
+      "id": "cyUElprbWSGk-52TxXdWg",
       "email": "elder@demo.com",
-      "passwordHash": "$2b$12$TYNezwM1tVPubT8MslphMu3NY3QKCGomypNXkIrtXGdS7M88gAf7O",
+      "passwordHash": "$2b$12$EPdtobzSUN2pPZEFtQ0B1ucXKExQvEJJAHtZXI4CbW5DCwSUj4dUi",
       "role": "elderly",
-      "familyIds": [],
-      "createdAt": "2025-10-14T14:27:05.518Z"
+      "familyIds": [
+        "demo-family-123"
+      ],
+      "createdAt": "2025-11-19T04:17:40.092Z"
     },
     {
-      "id": "LwX5A3UzU3OOZxWK99Dd0",
+      "id": "DudyjY2kVfkqmXVahOCsf",
       "email": "family@demo.com",
-      "passwordHash": "$2b$12$0c2Xs.e0GzC31Hvjkl/W/O95kmHly7/oiiHojzlz48rP0ge1Tn06O",
+      "passwordHash": "$2b$12$nSyVd2lJffLtnDJAhjUXiuutYdtMtqe6rz/HlB7DmlsS9O3E7.rG2",
       "role": "family",
-      "familyIds": [],
-      "createdAt": "2025-10-14T14:42:15.080Z"
-    },
-    {
-      "id": "yy3YjVxQR2AcqB7EM-Had",
-      "email": "123@gmail.com",
-      "passwordHash": "$2b$12$Y1qOBMcSjWt.kG84uB3yu.UaJT.gkpyKvCLFoLE6j9HafLG6MvE/C",
-      "role": "family",
-      "familyIds": [],
-      "createdAt": "2025-10-14T18:19:42.509Z"
+      "familyIds": [
+        "demo-family-123"
+      ],
+      "createdAt": "2025-11-19T04:17:40.103Z"
     }
   ],
   "profiles": [
     {
-      "id": "k_LTVOMt7wXq_vh11oPy0",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
+      "id": "HtinjthsceVZ-QuH18VF4",
+      "userId": "cyUElprbWSGk-52TxXdWg",
       "fullName": "王奶奶",
-      "dateOfBirth": "1950-01-01",
-      "preferences": {
-        "fontSize": "large",
-        "theme": "light",
-        "notifications": true
-      }
+      "preferences": {}
     },
     {
-      "id": "FAScgEKKowyv8UYp1_1ZM",
-      "userId": "LwX5A3UzU3OOZxWK99Dd0",
-      "fullName": "陳先生",
-      "preferences": {
-        "fontSize": "medium",
-        "theme": "light",
-        "notifications": true
-      }
-    },
-    {
-      "id": "LTTmdDpH5cwO1U-q6-TJ7",
-      "userId": "yy3YjVxQR2AcqB7EM-Had",
-      "fullName": "JT",
-      "preferences": {
-        "fontSize": "medium",
-        "theme": "light",
-        "notifications": true
-      }
+      "id": "ah3FmqZW0RECDzOB8mdFc",
+      "userId": "DudyjY2kVfkqmXVahOCsf",
+      "fullName": "王先生",
+      "preferences": {}
     }
   ],
-  "families": [],
-  "familyMembers": [],
-  "dailyRecords": [
+  "families": [
     {
-      "id": "gNd_QH8MOuH_qzBBxAlT0",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "familyId": "default-family",
-      "recordDate": "2025-10-14",
-      "moodScore": 5,
-      "moodNotes": "123",
-      "activities": [],
-      "photos": [],
-      "createdAt": "2025-10-14T14:27:58.129Z"
-    },
-    {
-      "id": "P8UKIRzlziSKdizTIhFcr",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "familyId": "default-family",
-      "recordDate": "2025-10-14",
-      "moodScore": 5,
-      "activities": [],
-      "photos": [],
-      "createdAt": "2025-10-14T18:20:34.006Z"
-    },
-    {
-      "id": "h6eOZ1747vaf4AdcVpaOQ",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "familyId": "default-family",
-      "recordDate": "2025-10-15",
-      "moodScore": 2,
-      "moodNotes": "ㄑfewfw",
-      "activities": [],
-      "photos": [],
-      "createdAt": "2025-10-15T08:27:48.099Z"
-    },
-    {
-      "id": "h6hl-iNn_vRJ9ltf7sCCB",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "familyId": "default-family",
-      "recordDate": "2025-10-15",
-      "moodScore": 2,
-      "activities": [],
-      "photos": [],
-      "createdAt": "2025-10-15T09:51:02.470Z"
+      "id": "demo-family-123",
+      "name": "示範家庭",
+      "createdAt": "2025-11-19T04:17:39.700Z"
     }
   ],
-  "healthMetrics": [
+  "familyMembers": [
     {
-      "id": "phNiwIGU5EO_NjhWrQ7GJ",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "recordedAt": "2025-10-15T11:02:10.025Z",
-      "metricType": "blood_pressure",
-      "value": 12,
-      "unit": "mmHg"
-    }
-  ],
-  "messages": [
-    {
-      "id": "MLUnoI4WWB403GYKZIJpr",
-      "familyId": "default-family",
-      "senderId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "content": "few",
-      "messageType": "text",
-      "createdAt": "2025-10-15T08:27:38.138Z"
+      "id": "G1M5EExD5RJuFLgNSeHW7",
+      "familyId": "demo-family-123",
+      "userId": "cyUElprbWSGk-52TxXdWg",
+      "relationship": "member",
+      "isPrimaryElderly": true,
+      "joinedAt": "2025-11-19T04:17:40.092Z"
     },
     {
-      "id": "9hxjVvNUUW3DwO_aC0dJz",
-      "familyId": "default-family",
-      "senderId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "content": "fewfw",
-      "messageType": "text",
-      "createdAt": "2025-10-15T08:28:19.862Z"
-    },
-    {
-      "id": "DoFjOvUIsJhwtPdQfz8iO",
-      "familyId": "default-family",
-      "senderId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "content": "今天天氣不錯 ☀️",
-      "messageType": "text",
-      "createdAt": "2025-10-15T11:01:54.924Z"
+      "id": "De3NXNZEMXyxR65ED6TZz",
+      "familyId": "demo-family-123",
+      "userId": "DudyjY2kVfkqmXVahOCsf",
+      "relationship": "member",
+      "isPrimaryElderly": false,
+      "joinedAt": "2025-11-19T04:17:40.112Z"
     }
   ],
+  "dailyRecords": [],
+  "healthMetrics": [],
+  "messages": [],
   "aiInsights": [],
-  "notifications": [
-    {
-      "id": "UlLphEDoyQT2Z0bOo0TXs",
-      "userId": "Bsbp5WS-Zq9Mh5NlsanoX",
-      "notificationType": "alert",
-      "title": "健康數據異常",
-      "body": "血壓偏低 (12 mmHg)，請注意身體狀況",
-      "link": "/health",
-      "isRead": false,
-      "createdAt": "2025-10-15T11:02:10.027Z"
-    }
-  ]
+  "notifications": [],
+  "reminders": []
 }

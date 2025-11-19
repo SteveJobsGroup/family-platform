@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
+import { ArrowLeft, CheckCheck, MessageSquare, AlertTriangle, Calendar, Award, Bell as BellIcon, Trash2, Lightbulb } from 'lucide-react'
 
 interface Notification {
   id: string
@@ -18,7 +19,7 @@ interface Notification {
 
 export default function NotificationsPage() {
   const router = useRouter()
-  const { user, profile, isLoading } = useAuth()
+  const { user, isLoading } = useAuth()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(true)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
@@ -46,10 +47,14 @@ export default function NotificationsPage() {
 
       if (response.ok) {
         const data = await response.json()
-        setNotifications(data)
+        setNotifications(data.sort((a: Notification, b: Notification) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      } else {
+        console.error("Failed to fetch notifications from API:", response.status, response.statusText);
+        setNotifications([]);
       }
     } catch (error) {
       console.error('Failed to fetch notifications:', error)
+      setNotifications([]);
     } finally {
       setIsLoadingNotifications(false)
     }
@@ -73,7 +78,12 @@ export default function NotificationsPage() {
   const markAllAsRead = async () => {
     try {
       const token = localStorage.getItem('auth_token')
-      const unreadIds = notifications.filter(n => !n.readAt).map(n => n.id)
+      const unreadIds = notifications.filter(n => !n.isRead).map(n => n.id)
+
+      if (unreadIds.length === 0) { 
+        alert('沒有未讀通知');
+        return;
+      }
 
       await Promise.all(
         unreadIds.map(id =>
@@ -109,7 +119,7 @@ export default function NotificationsPage() {
 
   if (isLoading || isLoadingNotifications) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-xl text-gray-600">載入中...</div>
       </div>
     )
@@ -127,89 +137,63 @@ export default function NotificationsPage() {
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
-      case 'message': return '💌'
-      case 'alert': return '⚠️'
-      case 'reminder': return '🔔'
-      case 'achievement': return '🏆'
-      default: return '📢'
-    }
-  }
-
-  const getNotificationColor = (type: string) => {
-    switch (type) {
-      case 'message': return 'bg-blue-50 border-blue-300'
-      case 'alert': return 'bg-red-50 border-red-300'
-      case 'reminder': return 'bg-yellow-50 border-yellow-300'
-      case 'achievement': return 'bg-green-50 border-green-300'
-      default: return 'bg-gray-50 border-gray-300'
+      case 'message': return <MessageSquare size={24} className="text-blue-500"/>
+      case 'alert': return <AlertTriangle size={24} className="text-red-500"/>
+      case 'reminder': return <Calendar size={24} className="text-yellow-500"/>
+      case 'achievement': return <Award size={24} className="text-green-500"/>
+      default: return <BellIcon size={24} className="text-gray-500"/>
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 p-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <Link href="/">
-              <button className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-                <span className="text-2xl">←</span>
-                <span>返回首頁</span>
-              </button>
-            </Link>
-            <div className="flex items-center gap-4">
-              <span className="text-gray-600">👨 {profile?.fullName}</span>
-            </div>
+    <div className="page-container max-w-4xl">
+      <header className="app-card mb-6">
+        <Link href="/" className="flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4">
+          <ArrowLeft size={20} /> 返回儀表板
+        </Link>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+          <div>
+            <h1 className="page-title whitespace-nowrap overflow-hidden text-ellipsis">通知中心</h1>
+            <p className="page-subtitle whitespace-nowrap overflow-hidden text-ellipsis">{unreadCount > 0 ? `${unreadCount} 則未讀通知` : '所有通知已讀'}</p>
           </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-800">通知中心</h1>
-              <p className="text-gray-600 mt-1">
-                {unreadCount > 0 ? `${unreadCount} 則未讀通知` : '所有通知已讀'}
-              </p>
-            </div>
-            {unreadCount > 0 && (
-              <button
-                onClick={markAllAsRead}
-                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors"
-              >
-                全部標記為已讀
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Filter Tabs */}
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden mb-6">
-          <div className="flex border-b">
-            <button
-              onClick={() => setFilter('all')}
-              className={`flex-1 px-6 py-4 font-semibold transition-colors ${
-                filter === 'all'
-                  ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              全部通知 ({notifications.length})
+          {unreadCount > 0 && (
+            <button onClick={markAllAsRead} className="app-button app-button-ghost py-2 !w-auto px-4 text-sm whitespace-nowrap">
+              <CheckCheck size={18} /> 全部標記為已讀
             </button>
-            <button
-              onClick={() => setFilter('unread')}
-              className={`flex-1 px-6 py-4 font-semibold transition-colors ${
-                filter === 'unread'
-                  ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
-                  : 'text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              未讀 ({unreadCount})
-            </button>
-          </div>
+          )}
         </div>
+      </header>
 
-        {/* Notifications List */}
+      <div className="app-card overflow-hidden mb-6">
+        <div className="flex border-b">
+          <button
+            onClick={() => setFilter('all')}
+            className={`flex-1 px-6 py-4 font-semibold transition-colors ${
+              filter === 'all'
+                ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
+                : 'text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            全部通知 ({notifications.length})
+          </button>
+          <button
+            onClick={() => setFilter('unread')}
+            className={`flex-1 px-6 py-4 font-semibold transition-colors ${
+              filter === 'unread'
+                ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
+                : 'text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            未讀 ({unreadCount})
+          </button>
+        </div>
+      </div>
+
+      <>
         {filteredNotifications.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-lg p-12 text-center">
-            <div className="text-6xl mb-4">🔔</div>
-            <p className="text-xl text-gray-600">
+          <div className="app-card text-center py-12 text-gray-600">
+            <BellIcon size={48} className="mx-auto mb-4 text-gray-400" />
+            <p className="text-xl">
               {filter === 'unread' ? '沒有未讀通知' : '還沒有通知'}
             </p>
             <p className="text-gray-500 mt-2">
@@ -219,23 +203,21 @@ export default function NotificationsPage() {
         ) : (
           <div className="space-y-4">
             {filteredNotifications.map((notification) => {
-              const isUnread = !notification.readAt
+              const isUnread = !notification.isRead
 
               return (
                 <div
                   key={notification.id}
-                  className={`bg-white rounded-2xl shadow-lg overflow-hidden transition-all hover:shadow-xl ${
+                  className={`app-card overflow-hidden transition-all hover:shadow-xl ${
                     isUnread ? 'border-l-4 border-blue-500' : ''
                   }`}
                 >
                   <div className="p-6">
                     <div className="flex items-start gap-4">
-                      {/* Icon */}
-                      <div className="text-4xl">
+                      <div className="flex-shrink-0">
                         {getNotificationIcon(notification.notificationType)}
                       </div>
 
-                      {/* Content */}
                       <div className="flex-1">
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex items-center gap-2">
@@ -248,7 +230,7 @@ export default function NotificationsPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-gray-500 flex-shrink-0">
                             {new Date(notification.createdAt).toLocaleString('zh-TW', {
                               month: 'short',
                               day: 'numeric',
@@ -260,13 +242,12 @@ export default function NotificationsPage() {
 
                         <p className="text-gray-700 mb-3">{notification.body}</p>
 
-                        {/* Actions */}
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-3">
                           {notification.link && (
-                            <Link href={notification.link}>
+                            <Link href={notification.link} passHref>
                               <button
                                 onClick={() => markAsRead(notification.id)}
-                                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors"
+                                className="app-button-primary !w-auto px-4 py-2 text-sm whitespace-nowrap"
                               >
                                 查看詳情
                               </button>
@@ -275,16 +256,16 @@ export default function NotificationsPage() {
                           {isUnread && (
                             <button
                               onClick={() => markAsRead(notification.id)}
-                              className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-sm transition-colors"
+                              className="app-button-ghost !w-auto px-4 py-2 text-sm whitespace-nowrap"
                             >
                               標記已讀
                             </button>
                           )}
                           <button
                             onClick={() => deleteNotification(notification.id)}
-                            className="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg text-sm transition-colors"
+                            className="bg-red-100 hover:bg-red-200 text-red-600 rounded-lg px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap"
                           >
-                            刪除
+                            <Trash2 size={16} className="inline-block mr-1" /> 刪除
                           </button>
                         </div>
                       </div>
@@ -296,13 +277,15 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* Help */}
-        <div className="mt-6 bg-purple-50 border-2 border-purple-200 rounded-2xl p-6">
-          <div className="text-gray-700">
-            💡 點擊「查看詳情」可跳轉到相關頁面 • 點擊「標記已讀」可標記為已讀
+        <div className="mt-6 app-card bg-purple-50 border-2 border-purple-200">
+          <div className="text-gray-700 flex items-start gap-3">
+            <Lightbulb size={24} className="flex-shrink-0 text-purple-600" />
+            <div>
+              💡 點擊「查看詳情」可跳轉到相關頁面 • 點擊「標記已讀」可標記為已讀
+            </div>
           </div>
         </div>
-      </div>
+      </>
     </div>
   )
 }

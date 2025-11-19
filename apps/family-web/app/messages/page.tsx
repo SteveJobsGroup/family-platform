@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
+import { ArrowLeft, Send, MessageSquare as MessageSquareIcon, User as UserIcon, X, Smile, Heart, Sun, Zap, Reply, CheckCheck, Lightbulb } from 'lucide-react'
 
 interface Message {
   id: string
@@ -18,13 +19,14 @@ interface Message {
 
 export default function MessagesPage() {
   const router = useRouter()
-  const { user, profile, isLoading } = useAuth()
+  const { user, isLoading } = useAuth()
   const [messages, setMessages] = useState<Message[]>([])
   const [isLoadingMessages, setIsLoadingMessages] = useState(true)
   const [showCompose, setShowCompose] = useState(false)
   const [messageContent, setMessageContent] = useState('')
   const [isSending, setIsSending] = useState(false)
-  const [selectedElderlyId, setSelectedElderlyId] = useState<string>('')
+  const [selectedElderlyId, setSelectedElderlyId] = useState<string>('') 
+  const [elderlyMembers, setElderlyMembers] = useState<any[]>([]) 
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -35,6 +37,7 @@ export default function MessagesPage() {
   useEffect(() => {
     if (user) {
       fetchMessages()
+      fetchElderlyMembers()
     }
   }, [user])
 
@@ -49,14 +52,44 @@ export default function MessagesPage() {
 
       if (response.ok) {
         const data = await response.json()
-        setMessages(data)
+        setMessages(data.sort((a: Message, b: Message) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()))
+      } else {
+        console.error("Failed to fetch messages from API:", response.status, response.statusText);
+        setMessages([]);
       }
     } catch (error) {
       console.error('Failed to fetch messages:', error)
+      setMessages([]);
     } finally {
       setIsLoadingMessages(false)
     }
   }
+
+  const fetchElderlyMembers = async () => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const profileRes = await fetch('http://localhost:3001/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (profileRes.ok) {
+        const profileData = await profileRes.json();
+        const familyId = profileData.user.familyIds?.[0];
+        if (familyId) {
+          const mockElderly = [
+            { id: '1', fullName: '王奶奶', avatar: '👵' }, 
+          ];
+          setElderlyMembers(mockElderly);
+          if (mockElderly.length > 0 && !selectedElderlyId) {
+            setSelectedElderlyId(mockElderly[0].id);
+          }
+        }
+      } else {
+        console.error("Failed to fetch profile for elderly members:", profileRes.status, profileRes.statusText);
+      }
+    } catch (error) {
+      console.error('Failed to fetch elderly members:', error);
+    }
+  };
 
   const handleSend = async () => {
     if (!messageContent.trim()) {
@@ -73,7 +106,7 @@ export default function MessagesPage() {
 
     try {
       const token = localStorage.getItem('auth_token')
-      const familyId = user?.familyIds[0] || 'default-family'
+      const familyId = user?.familyIds?.[0] || 'default-family'
 
       const response = await fetch('http://localhost:3001/api/messages', {
         method: 'POST',
@@ -83,7 +116,7 @@ export default function MessagesPage() {
         },
         body: JSON.stringify({
           familyId,
-          recipientId: selectedElderlyId,
+          recipientId: selectedElderlyId, 
           content: messageContent,
         }),
       })
@@ -92,8 +125,10 @@ export default function MessagesPage() {
         alert('✅ 訊息已送出！')
         setMessageContent('')
         setShowCompose(false)
-        setSelectedElderlyId('')
         fetchMessages()
+      } else {
+        console.error("Failed to send message:", response.status, response.statusText);
+        alert('❌ 送出失敗，請重試')
       }
     } catch (error) {
       console.error('Send message error:', error)
@@ -112,7 +147,7 @@ export default function MessagesPage() {
           Authorization: `Bearer ${token}`,
         },
       })
-      fetchMessages()
+      fetchMessages() 
     } catch (error) {
       console.error('Failed to mark as read:', error)
     }
@@ -120,7 +155,7 @@ export default function MessagesPage() {
 
   if (isLoading || isLoadingMessages) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-xl text-gray-600">載入中...</div>
       </div>
     )
@@ -130,188 +165,187 @@ export default function MessagesPage() {
     return null
   }
 
-  // Separate sent and received messages
-  const receivedMessages = messages.filter((m) => m.recipientId === user.id)
-  const sentMessages = messages.filter((m) => m.senderId === user.id)
-  const unreadCount = receivedMessages.filter((m) => !m.readAt).length
-
-  // Get unique elderly users for recipient selection
-  const elderlyUserIds = Array.from(new Set(messages.map(m => m.senderId === user.id ? m.recipientId : m.senderId).filter(Boolean)))
+  const receivedMessages = messages.filter((m) => m.recipientId === user.id);
+  const unreadCount = receivedMessages.filter((m) => !m.readAt).length;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 p-6">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <Link href="/">
-              <button className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
-                <span className="text-2xl">←</span>
-                <span>返回首頁</span>
+    <div className="page-container">
+      <header className="app-card mb-6">
+        <Link href="/" className="flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4">
+          <ArrowLeft size={20} /> 返回儀表板
+        </Link>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+          <div>
+            <h1 className="page-title whitespace-nowrap overflow-hidden text-ellipsis">家人訊息</h1>
+            <p className="page-subtitle whitespace-nowrap overflow-hidden text-ellipsis">{unreadCount > 0 ? `${unreadCount} 則未讀訊息` : '所有訊息已讀'}</p>
+          </div>
+          <button
+            onClick={() => {
+              setShowCompose(!showCompose);
+              setMessageContent('');
+              if (elderlyMembers.length > 0 && !selectedElderlyId) {
+                setSelectedElderlyId(elderlyMembers[0].id);
+              }
+            }}
+            className="app-button app-button-secondary py-3 whitespace-nowrap !w-auto"
+          >
+            <Send size={18} /> 傳送新訊息
+          </button>
+        </div>
+      </header>
+
+      {showCompose && (
+        <div className="app-card mb-6 animate-fadeIn">
+          <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <Send size={20} /> 新訊息
+          </h3>
+
+          <div className="mb-4">
+            <p className="text-sm text-gray-700 mb-2 font-semibold">快速回覆：</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button onClick={() => setMessageContent('您好嗎？😊')} className="app-button-ghost py-2 text-sm">
+                <Smile size={16} className="inline mr-1" /> 您好嗎？
               </button>
-            </Link>
-            <div className="flex items-center gap-4">
-              <span className="text-gray-600">👨 {profile?.fullName}</span>
+              <button onClick={() => setMessageContent('我很想您 ❤️')} className="app-button-ghost py-2 text-sm">
+                <Heart size={16} className="inline mr-1" /> 我很想您
+              </button>
+              <button onClick={() => setMessageContent('今天天氣很好 ☀️')} className="app-button-ghost py-2 text-sm">
+                <Sun size={16} className="inline mr-1" /> 天氣很好
+              </button>
+              <button onClick={() => setMessageContent('最近怎麼樣？💬')} className="app-button-ghost py-2 text-sm">
+                <Zap size={16} className="inline mr-1" /> 最近怎麼樣？
+              </button>
             </div>
           </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-800">家人訊息</h1>
-              <p className="text-gray-600 mt-1">
-                {unreadCount > 0 ? `${unreadCount} 則未讀訊息` : '所有訊息已讀'}
-              </p>
-            </div>
-            <button
-              onClick={() => setShowCompose(!showCompose)}
-              className="px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl shadow-lg transition-all hover:shadow-xl"
+
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">收件人</label>
+            <select
+              value={selectedElderlyId}
+              onChange={(e) => setSelectedElderlyId(e.target.value)}
+              className="app-input"
             >
-              ✉️ 傳送新訊息
+              <option value="">請選擇長輩</option>
+              {elderlyMembers.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.fullName} ({member.avatar})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <textarea
+            value={messageContent}
+            onChange={(e) => setMessageContent(e.target.value)}
+            placeholder="輸入您想說的話..."
+            className="app-input min-h-[120px]"
+            maxLength={1000}
+          />
+          <div className="text-sm text-gray-500 mt-2 text-right">
+            {messageContent.length}/1000 字
+          </div>
+          <div className="flex gap-4 mt-4">
+            <button
+              onClick={handleSend}
+              disabled={isSending}
+              className="flex-1 app-button app-button-primary disabled:opacity-50"
+            >
+              {isSending ? '送出中...' : '✓ 送出'}
+            </button>
+            <button
+              onClick={() => {
+                setShowCompose(false);
+                setMessageContent('');
+                setSelectedElderlyId(''); 
+              }}
+              className="flex-1 app-button app-button-ghost"
+            >
+              取消
             </button>
           </div>
         </div>
+      )}
 
-        {/* Compose Form */}
-        {showCompose && (
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 animate-fadeIn">
-            <h3 className="text-xl font-semibold text-gray-800 mb-4">新訊息</h3>
+      <div className="app-card overflow-hidden">
+        <div className="flex border-b">
+          <button className="flex-1 px-6 py-4 font-semibold text-blue-600 border-b-2 border-blue-600 bg-blue-50">
+            收到的訊息 ({receivedMessages.length})
+          </button>
+        </div>
 
-            {/* Recipient Selection */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">收件人</label>
-              <select
-                value={selectedElderlyId}
-                onChange={(e) => setSelectedElderlyId(e.target.value)}
-                className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
-              >
-                <option value="">請選擇長輩</option>
-                {elderlyUserIds.map((id) => (
-                  <option key={id} value={id}>
-                    長輩 ({id?.substring(0, 8)}...)
-                  </option>
-                ))}
-              </select>
+        <div className="p-6">
+          {receivedMessages.length === 0 ? (
+            <div className="text-center py-12 text-gray-600">
+              <MessageSquareIcon size={48} className="mx-auto mb-4 text-gray-400" />
+              <p className="text-xl">還沒有收到訊息</p>
+              <p className="text-gray-500 mt-2">長輩傳來的訊息會顯示在這裡</p>
             </div>
+          ) : (
+            <div className="space-y-4">
+              {receivedMessages.map((message) => {
+                const isUnread = !message.readAt
 
-            <textarea
-              value={messageContent}
-              onChange={(e) => setMessageContent(e.target.value)}
-              placeholder="輸入您想說的話..."
-              className="w-full p-4 border-2 border-gray-300 rounded-lg min-h-[150px] focus:border-blue-500 focus:outline-none"
-              maxLength={1000}
-            />
-            <div className="text-sm text-gray-500 mt-2 text-right">
-              {messageContent.length}/1000 字
-            </div>
-            <div className="flex gap-4 mt-4">
-              <button
-                onClick={handleSend}
-                disabled={isSending}
-                className="flex-1 px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg disabled:opacity-50 transition-colors"
-              >
-                {isSending ? '送出中...' : '✓ 送出'}
-              </button>
-              <button
-                onClick={() => {
-                  setShowCompose(false)
-                  setMessageContent('')
-                  setSelectedElderlyId('')
-                }}
-                className="flex-1 px-6 py-3 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition-colors"
-              >
-                取消
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Tabs */}
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-          <div className="flex border-b">
-            <button className="flex-1 px-6 py-4 font-semibold text-blue-600 border-b-2 border-blue-600 bg-blue-50">
-              收到的訊息 ({receivedMessages.length})
-            </button>
-            <button className="flex-1 px-6 py-4 font-semibold text-gray-600 hover:bg-gray-50">
-              已發送 ({sentMessages.length})
-            </button>
-          </div>
-
-          {/* Messages List */}
-          <div className="p-6">
-            {receivedMessages.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="text-6xl mb-4">💌</div>
-                <p className="text-xl text-gray-600">還沒有收到訊息</p>
-                <p className="text-gray-500 mt-2">長輩傳來的訊息會顯示在這裡</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {receivedMessages.map((message) => {
-                  const isUnread = !message.readAt
-
-                  return (
-                    <div
-                      key={message.id}
-                      className={`p-6 rounded-xl border-2 transition-all hover:shadow-md cursor-pointer ${
-                        isUnread
-                          ? 'bg-blue-50 border-blue-300'
-                          : 'bg-white border-gray-200 hover:border-gray-300'
-                      }`}
-                      onClick={() => isUnread && markAsRead(message.id)}
-                    >
-                      <div className="flex items-start gap-4">
-                        {/* Avatar */}
-                        <div className="text-5xl">👵</div>
-
-                        {/* Content */}
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-gray-800">長輩</span>
-                              {isUnread && (
-                                <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
-                                  新訊息
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {new Date(message.createdAt).toLocaleString('zh-TW', {
-                                month: 'long',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </div>
+                return (
+                  <div
+                    key={message.id}
+                    className={`app-card transition-all hover:shadow-md cursor-pointer ${
+                      isUnread
+                        ? 'bg-blue-50 border-l-4 border-blue-300'
+                        : 'bg-white border-gray-200 hover:border-gray-300'
+                    }`}
+                    onClick={() => isUnread && markAsRead(message.id)}
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="text-4xl flex-shrink-0">👵</div> 
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-gray-800">長輩</span>
+                            {isUnread && (
+                              <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
+                                新訊息
+                              </span>
+                            )}
                           </div>
-
-                          <div className="text-gray-700 leading-relaxed bg-gray-50 p-4 rounded-lg">
-                            {message.content}
+                          <div className="text-sm text-gray-500">
+                            {new Date(message.createdAt).toLocaleString('zh-TW', {
+                              month: 'long',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
                           </div>
-
-                          {/* Quick Reply */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setShowCompose(true)
-                              setSelectedElderlyId(message.senderId)
-                              setMessageContent('')
-                            }}
-                            className="mt-3 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors"
-                          >
-                            快速回覆
-                          </button>
                         </div>
+
+                        <div className="text-gray-700 leading-relaxed bg-gray-50 p-4 rounded-lg">
+                          {message.content}
+                        </div>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); 
+                            setShowCompose(true);
+                            setSelectedElderlyId(message.senderId); 
+                            setMessageContent('');
+                          }}
+                          className="mt-3 px-4 py-2 app-button-primary !w-auto text-sm"
+                        >
+                          <Reply size={16} /> 快速回覆
+                        </button>
                       </div>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* Help */}
-        <div className="mt-6 bg-purple-50 border-2 border-purple-200 rounded-2xl p-6">
-          <div className="text-gray-700">
+      <div className="mt-6 app-card bg-purple-50 border-2 border-purple-200">
+        <div className="text-gray-700 flex items-start gap-3">
+          <Lightbulb size={24} className="flex-shrink-0 text-purple-600" />
+          <div>
             💡 點擊未讀訊息可標記為已讀 • 點擊「快速回覆」可回覆長輩
           </div>
         </div>

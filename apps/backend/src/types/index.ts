@@ -1,3 +1,4 @@
+// src/types/index.ts
 // User Types
 export type UserRole = 'elderly' | 'family' | 'caregiver';
 
@@ -6,7 +7,7 @@ export interface User {
   email: string;
   passwordHash: string;
   role: UserRole;
-  familyIds: string[];
+  familyIds: string[]; // 用戶所屬的家庭ID列表
   createdAt: string;
 }
 
@@ -15,7 +16,7 @@ export interface Profile {
   userId: string;
   fullName: string;
   dateOfBirth?: string;
-  avatarUrl?: string;
+  avatar?: string; // Stores the avatar identifier (e.g., emoji, URL)
   phone?: string;
   emergencyContact?: string;
   preferences: {
@@ -67,8 +68,9 @@ export interface HealthMetric {
   id: string;
   userId: string;
   recordedAt: string;
-  metricType: 'blood_pressure' | 'heart_rate' | 'weight' | 'temperature' | 'other';
+  metricType: 'blood_pressure' | 'heart_rate' | 'weight' | 'blood_sugar' | 'temperature' | 'other';
   value: number;
+  fullValue?: string; // For storing original string like "120/80"
   unit: string;
   notes?: string;
 }
@@ -104,7 +106,7 @@ export interface AIInsight {
 export interface Notification {
   id: string;
   userId: string;
-  notificationType: 'message' | 'alert' | 'reminder' | 'insight';
+  notificationType: 'message' | 'alert' | 'reminder' | 'insight' | 'achievement';
   title: string;
   body: string;
   link?: string;

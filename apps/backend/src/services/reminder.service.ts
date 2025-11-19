@@ -1,3 +1,4 @@
+// src/services/reminder.service.ts
 import { nanoid } from 'nanoid';
 import type { Reminder } from '../types/index.js';
 import { store } from '../storage/json-store.js';
@@ -16,93 +17,35 @@ export interface CreateReminderInput {
 
 export class ReminderService {
   async createReminder(input: CreateReminderInput): Promise<Reminder> {
-    const reminder: Reminder = {
-      id: nanoid(),
-      userId: input.userId,
-      createdBy: input.createdBy,
-      title: input.title,
-      description: input.description,
-      reminderTime: input.reminderTime,
-      reminderType: input.reminderType,
-      isRecurring: input.isRecurring,
-      recurringPattern: input.recurringPattern,
-      isCompleted: false,
-      createdAt: new Date().toISOString(),
-    };
-
+    const reminder: Reminder = { id: nanoid(), ...input, isCompleted: false, createdAt: new Date().toISOString() };
     await store.create('reminders', reminder);
-
-    // Create notification for the reminder
-    await notificationService.createNotification({
-      userId: input.userId,
-      notificationType: 'reminder',
-      title: input.title,
-      body: input.description || '您有一個提醒',
-      link: '/reminders',
-    });
-
+    await notificationService.createNotification({ userId: input.userId, notificationType: 'reminder', title: input.title, body: input.description || '您有一個提醒', link: '/reminders' });
     return reminder;
   }
 
   async getUserReminders(userId: string, includeCompleted: boolean = false): Promise<Reminder[]> {
-    const reminders = await store.findMany('reminders', (r) => r.userId === userId);
-
-    if (!includeCompleted) {
-      return reminders.filter(r => !r.isCompleted);
-    }
-
-    return reminders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    let reminders = await store.findMany('reminders', (r) => r.userId === userId);
+    if (!includeCompleted) reminders = reminders.filter(r => !r.isCompleted);
+    return reminders.sort((a, b) => new Date(a.reminderTime).getTime() - new Date(b.reminderTime).getTime());
   }
 
   async getTodayReminders(userId: string): Promise<Reminder[]> {
     const today = new Date().toISOString().split('T')[0];
-    const reminders = await store.findMany(
-      'reminders',
-      (r) => r.userId === userId && !r.isCompleted && r.reminderTime.startsWith(today)
-    );
-
-    return reminders.sort((a, b) => new Date(a.reminderTime).getTime() - new Date(b.reminderTime).getTime());
+    return store.findMany('reminders', (r) => r.userId === userId && r.reminderTime.startsWith(today));
   }
-
+  
   async getUpcomingReminders(userId: string, days: number = 7): Promise<Reminder[]> {
     const now = new Date();
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() + days);
-
-    const reminders = await store.findMany(
-      'reminders',
-      (r) => {
-        if (r.userId !== userId || r.isCompleted) return false;
-        const reminderDate = new Date(r.reminderTime);
-        return reminderDate >= now && reminderDate <= endDate;
-      }
-    );
-
-    return reminders.sort((a, b) => new Date(a.reminderTime).getTime() - new Date(b.reminderTime).getTime());
+    const endDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    return store.findMany('reminders', (r) => r.userId === userId && !r.isCompleted && new Date(r.reminderTime) > now && new Date(r.reminderTime) <= endDate);
   }
 
   async completeReminder(id: string): Promise<Reminder | undefined> {
-    const reminder = await store.findById('reminders', id);
-    if (!reminder) return undefined;
-
-    const updated = await store.update('reminders', id, {
-      isCompleted: true,
-      completedAt: new Date().toISOString(),
-    });
-
-    // If recurring, create next instance
-    if (updated && updated.isRecurring && updated.recurringPattern) {
-      await this.createNextRecurringReminder(updated);
-    }
-
-    return updated;
+    return store.update('reminders', id, { isCompleted: true, completedAt: new Date().toISOString() });
   }
 
   async uncompleteReminder(id: string): Promise<Reminder | undefined> {
-    return store.update('reminders', id, {
-      isCompleted: false,
-      completedAt: undefined,
-    });
+    return store.update('reminders', id, { isCompleted: false, completedAt: undefined });
   }
 
   async updateReminder(id: string, updates: Partial<Reminder>): Promise<Reminder | undefined> {
@@ -114,62 +57,14 @@ export class ReminderService {
   }
 
   async getReminderStats(userId: string) {
-    const allReminders = await store.findMany('reminders', (r) => r.userId === userId);
-    const completed = allReminders.filter(r => r.isCompleted).length;
-    const pending = allReminders.filter(r => !r.isCompleted).length;
-    const today = await this.getTodayReminders(userId);
-
-    // Group by type
-    const byType: Record<string, number> = {};
-    allReminders.forEach(r => {
-      byType[r.reminderType] = (byType[r.reminderType] || 0) + 1;
-    });
-
-    // Calculate completion rate (last 30 days)
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const recentReminders = allReminders.filter(r => new Date(r.createdAt) >= thirtyDaysAgo);
-    const recentCompleted = recentReminders.filter(r => r.isCompleted).length;
-    const completionRate = recentReminders.length > 0
-      ? (recentCompleted / recentReminders.length) * 100
-      : 0;
-
+    const all = await store.findMany('reminders', (r) => r.userId === userId);
+    const completed = all.filter(r => r.isCompleted).length;
     return {
-      total: allReminders.length,
+      total: all.length,
       completed,
-      pending,
-      todayCount: today.length,
-      byType,
-      completionRate: Math.round(completionRate),
+      pending: all.length - completed,
+      completionRate: all.length > 0 ? Math.round((completed / all.length) * 100) : 0,
     };
-  }
-
-  private async createNextRecurringReminder(reminder: Reminder) {
-    const currentTime = new Date(reminder.reminderTime);
-    let nextTime = new Date(currentTime);
-
-    switch (reminder.recurringPattern) {
-      case 'daily':
-        nextTime.setDate(nextTime.getDate() + 1);
-        break;
-      case 'weekly':
-        nextTime.setDate(nextTime.getDate() + 7);
-        break;
-      case 'monthly':
-        nextTime.setMonth(nextTime.getMonth() + 1);
-        break;
-    }
-
-    await this.createReminder({
-      userId: reminder.userId,
-      createdBy: reminder.createdBy,
-      title: reminder.title,
-      description: reminder.description,
-      reminderTime: nextTime.toISOString(),
-      reminderType: reminder.reminderType,
-      isRecurring: true,
-      recurringPattern: reminder.recurringPattern,
-    });
   }
 }
 
